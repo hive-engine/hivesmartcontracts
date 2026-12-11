@@ -4,6 +4,7 @@ const { Queue } = require('../libs/Queue');
 const { Transaction } = require('../libs/Transaction');
 const { IPC } = require('../libs/IPC');
 const { Database } = require('../libs/Database');
+const { formatNodeFetchAverage } = require('../libs/util/streamerStats');
 const BC_PLUGIN_NAME = require('./Blockchain.constants').PLUGIN_NAME;
 const BC_PLUGIN_ACTIONS = require('./Blockchain.constants').PLUGIN_ACTIONS;
 
@@ -365,7 +366,7 @@ const updateGlobalProps = async () => {
       const nodes = Object.keys(totalRequests);
       nodes.forEach((node) => {
         // eslint-disable-next-line no-console
-        console.log(`Node block fetch average for ${node} is ${totalTime[node] / totalRequests[node]} with ${totalRequests[node]} requests`);
+        console.log(formatNodeFetchAverage(node, totalTime[node], totalRequests[node]));
       });
     }
   } catch (ex) {
