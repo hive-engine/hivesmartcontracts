@@ -299,7 +299,7 @@ const manageRoundProposition = async () => {
     const schedules = await find('witnesses', 'schedules', { round: currentRound });
 
     // check if this witness is part of the round
-    const witnessFound = schedules.find(w => w.witness === WITNESS_ACCOUNT);
+    const witnessFound = schedules.find((w) => w.witness === WITNESS_ACCOUNT);
 
     const { witnessSignaturesRequired, blockNumberWitnessChange } = params;
 
@@ -317,7 +317,8 @@ const manageRoundProposition = async () => {
       if (currentRound === lastProposedRoundNumber) {
         const nearDeadline = blockNumberWitnessChange - latestBlockInfo.blockNumber <= 10
             && lastProposedRound.signatures.length > 0;
-        const enoughSignatures = lastProposedRound.signatures.length >= lastProposedRound.witnessSignaturesRequired;
+        const enoughSignatures = lastProposedRound.signatures.length
+          >= lastProposedRound.witnessSignaturesRequired;
         if (nearDeadline || enoughSignatures) {
           const json = {
             contractName: 'witnesses',
@@ -430,7 +431,7 @@ const proposeRoundHandler = async (args, callback) => {
         while (!calculatedRoundHash && attempt <= 3) {
           if (attempt > 1) {
             log.warn('null round hash, waiting for block');
-            await new Promise(r => setTimeout(r, 3000));
+            await new Promise((r) => { setTimeout(r, 3000); });
           }
           calculatedRoundHash = await calculateRoundHash(startblockNum, lastBlockRound);
           attempt += 1;
@@ -514,7 +515,7 @@ const init = async (conf, callback) => {
   } else {
     database = new Database();
     await database.init(databaseURL, databaseName);
-    streamNodes.forEach(node => hiveClient.nodes.push(node));
+    streamNodes.forEach((node) => hiveClient.nodes.push(node));
     hiveClient.account = process.env.ACCOUNT;
     hiveClient.sidechainId = chainId;
 
@@ -534,6 +535,7 @@ const init = async (conf, callback) => {
       serverP2P.set('trust proxy', true);
       serverP2P.set('trust proxy', 'loopback');
       serverP2P.post('/p2p', jayson.server(p2p(), { maxBatchLength: 0 }).middleware()); // Batch is disabled for P2P as it is not used by the P2P layer at all right now. If in the future requests are batched, this should be updated
+      // eslint-disable-next-line no-unused-vars
       serverP2P.use((err, _req, res, _next) => {
         log.warn(err);
         if (res) {
