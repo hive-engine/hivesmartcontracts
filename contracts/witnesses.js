@@ -678,8 +678,8 @@ const changeCurrentWitness = async () => {
       const newWitness = sched.witness;
       if (newWitness !== previousRoundWitness) {
         api.debug(`changed current witness from ${currentWitness} to ${newWitness}`);
-        schedule.witness = newWitness;
-        await api.db.update('schedules', schedule);
+        currentWitnessSchedule.witness = newWitness;
+        await api.db.update('schedules', currentWitnessSchedule);
         sched.witness = currentWitness;
         await api.db.update('schedules', sched);
         params.currentWitness = newWitness;
