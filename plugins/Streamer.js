@@ -274,9 +274,10 @@ const parseTransactions = (refBlockNumber, block) => {
 
                 // set the sender to null when calling the comment action
                 // this way we allow people to create comments only via the comment operation
+                let txSender = sender;
                 if (operationType === 'comment' && contractName === 'comments' && contractAction === 'comment') {
                   contractPayload.author = sender;
-                  sender = 'null';
+                  txSender = 'null';
                 }
 
                 // if multi transactions
@@ -293,7 +294,7 @@ const parseTransactions = (refBlockNumber, block) => {
 
                 log.info(
                   'sender:',
-                  sender,
+                  txSender,
                   'recipient',
                   recipient,
                   'amount',
@@ -308,7 +309,7 @@ const parseTransactions = (refBlockNumber, block) => {
                 newTransactions.push(new Transaction(
                     refBlockNumber,
                     SSCtransactionId,
-                    sender,
+                    txSender,
                     contractName,
                     contractAction,
                     JSON.stringify(contractPayload),
