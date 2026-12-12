@@ -349,6 +349,8 @@ actions.updateBurnPair = async (payload) => {
 };
 
 actions.convert = async (payload) => {
+  api.assert(false, 'market paused');
+  return;
   const {
     symbol, quantity, isSignedWithActiveKey,
   } = payload;

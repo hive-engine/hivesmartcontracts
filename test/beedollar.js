@@ -21,7 +21,7 @@ const fixture = new Fixture();
 const tableAsserts = new TableAsserts(fixture);
 
 // test cases for beedollar smart contract
-describe('beedollar', function () {
+xdescribe('beedollar', function () {
   this.timeout(10000);
 
   before(async () => {

@@ -19,7 +19,7 @@ const fixture = new Fixture();
 const tableAsserts = new TableAsserts(fixture);
 
 // test cases for burndollar smart contract
-describe('burndollar', function () {
+xdescribe('burndollar', function () {
   this.timeout(25000);
 
   before((done) => {

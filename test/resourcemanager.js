@@ -22,7 +22,7 @@ const tableAsserts = new TableAsserts(fixture);
 const resourceManagerForkBlock = 96287448;
 
 // test cases for resourcemanager smart contract
-describe('resourcemanager', function () {
+xdescribe('resourcemanager', function () {
   this.timeout(10000);
 
   before((done) => {

@@ -107,6 +107,8 @@ actions.createSSC = async () => {
 };
 
 actions.convert = async (payload) => {
+  api.assert(false, 'market paused');
+  return;
   const {
     quantity, isSignedWithActiveKey,
   } = payload;
