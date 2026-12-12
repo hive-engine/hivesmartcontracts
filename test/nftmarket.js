@@ -21,7 +21,7 @@ const fixture = new Fixture();
 const tableAsserts = new TableAsserts(fixture);
 
 // nftmarket 
-describe('nftmarket', function() {
+xdescribe('nftmarket', function() {
   this.timeout(20000);
 
   before((done) => {

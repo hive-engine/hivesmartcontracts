@@ -300,6 +300,8 @@ actions.setMarketParams = async (payload) => {
 };
 
 actions.changePrice = async (payload) => {
+  api.assert(false, 'market paused');
+  return;
   const {
     symbol,
     nfts,
@@ -498,6 +500,8 @@ actions.cancel = async (payload) => {
 };
 
 actions.buy = async (payload) => {
+  api.assert(false, 'market paused');
+  return;
   const {
     symbol,
     nfts,
@@ -764,6 +768,8 @@ actions.buy = async (payload) => {
 };
 
 actions.sell = async (payload) => {
+  api.assert(false, 'market paused');
+  return;
   const {
     symbol,
     nfts,

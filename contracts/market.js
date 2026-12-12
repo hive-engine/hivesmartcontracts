@@ -860,6 +860,8 @@ const findMatchingBuyOrders = async (order, tokenPrecision) => {
 };
 
 actions.buy = async (payload) => {
+  api.assert(false, 'market paused');
+  return;
   const {
     account,
     txId,
@@ -938,6 +940,8 @@ actions.buy = async (payload) => {
 };
 
 actions.sell = async (payload) => {
+  api.assert(false, 'market paused');
+  return;
   const {
     account,
     txId,
@@ -1011,6 +1015,8 @@ actions.sell = async (payload) => {
 };
 
 actions.marketBuy = async (payload) => {
+  api.assert(false, 'market paused');
+  return;
   const {
     account,
     symbol,
@@ -1204,6 +1210,8 @@ actions.marketBuy = async (payload) => {
 };
 
 actions.marketSell = async (payload) => {
+  api.assert(false, 'market paused');
+  return;
   const {
     account,
     symbol,

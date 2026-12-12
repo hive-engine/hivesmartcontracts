@@ -22,7 +22,7 @@ const tableAsserts = new TableAsserts(fixture);
 const TICK_TEST_ENABLED = false;
 
 // Market
-describe('Market', function() {
+xdescribe('Market', function() {
   this.timeout(20000);
 
   before(async () => {

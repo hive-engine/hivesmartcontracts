@@ -107,7 +107,7 @@ async function getLastPoolId() {
 }
 
 // distribution test suite
-describe('marketpools tests', function () {
+xdescribe('marketpools tests', function () {
   this.timeout(20000);
 
   before(async () => {

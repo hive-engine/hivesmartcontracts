@@ -145,6 +145,8 @@ async function updatePoolStats(pool, baseAdjusted, quoteAdjusted, sharesAdjusted
 }
 
 actions.createPool = async (payload) => {
+  api.assert(false, 'market paused');
+  return;
   const {
     tokenPair, isSignedWithActiveKey,
   } = payload;
@@ -285,6 +287,8 @@ actions.setRewardPoolActive = async (payload) => {
 };
 
 actions.addLiquidity = async (payload) => {
+  api.assert(false, 'market paused');
+  return;
   const {
     tokenPair,
     baseQuantity,
@@ -398,6 +402,8 @@ actions.addLiquidity = async (payload) => {
 };
 
 actions.removeLiquidity = async (payload) => {
+  api.assert(false, 'market paused');
+  return;
   const {
     tokenPair,
     sharesOut,
@@ -444,6 +450,8 @@ actions.removeLiquidity = async (payload) => {
 };
 
 actions.swapTokens = async (payload) => {
+  api.assert(false, 'market paused');
+  return;
   const {
     tokenPair,
     tokenSymbol,
