@@ -454,6 +454,8 @@ actions.cancel = async (payload) => {
 };
 
 actions.bid = async (payload) => {
+  api.assert(false, 'market paused');
+  return;
   const {
     auctionId,
     bid,

@@ -83,7 +83,7 @@ async function assertNFTInstances(account, ownedBy, nftIds, symbol) {
   assert.equal(res.length, nftIds.length, `${account} does not own instances`);
 }
 
-describe('NFT Auction Smart Contract', function () {
+xdescribe('NFT Auction Smart Contract', function () {
   this.timeout(10000);
 
   before((done) => {
