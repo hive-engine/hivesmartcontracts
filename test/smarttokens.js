@@ -2232,5 +2232,47 @@ describe('smart tokens', function () {
       assert.equal(balance.balance, '5');
       assert.equal(balance.stake, '95');
       assert.equal(balance.pendingUnstake, '0');
+
+      // Legacy negative pendingUnstake self-heals on cancelUnstake
+      balance.pendingUnstake = '-3';
+      await fixture.database.update({
+        contract: 'tokens',
+        table: 'balances',
+        record: balance,
+      });
+
+      const cancelTxId = fixture.getNextTxId();
+      refBlockNumber = fixture.getNextRefBlockNumber();
+      await fixture.sendBlock({
+        refHiveBlockNumber: refBlockNumber,
+        refHiveBlockId: 'LEGACY0',
+        prevRefHiveBlockId: 'VTICK3',
+        timestamp: '2018-06-05T00:00:00',
+        transactions: [
+          new Transaction(refBlockNumber, cancelTxId, 'satoshi', 'tokens', 'unstake', '{ "symbol": "TESTZ", "quantity": "40", "isSignedWithActiveKey": true }'),
+        ],
+      });
+
+      refBlockNumber = fixture.getNextRefBlockNumber();
+      await fixture.sendBlock({
+        refHiveBlockNumber: refBlockNumber,
+        refHiveBlockId: 'LEGACY1',
+        prevRefHiveBlockId: 'LEGACY0',
+        timestamp: '2018-06-05T01:00:00',
+        transactions: [
+          new Transaction(refBlockNumber, fixture.getNextTxId(), 'satoshi', 'tokens', 'cancelUnstake', `{ "txID": "${cancelTxId}", "isSignedWithActiveKey": true }`),
+        ],
+      });
+
+      balance = await fixture.database.findOne({
+        contract: 'tokens',
+        table: 'balances',
+        query: {
+          account: 'satoshi',
+          symbol: 'TESTZ',
+        },
+      });
+      assert.equal(balance.stake, '95');
+      assert.equal(balance.pendingUnstake, '0');
   });
 });

@@ -1106,10 +1106,17 @@ const processCancelUnstake = async (unstake) => {
   const balance = await api.db.findOne('balances', { account, symbol });
   const token = await api.db.findOne('tokens', { symbol });
 
-  if (api.assert(balance !== null, 'balance does not exist')
-    && api.assert(api.BigNumber(balance.pendingUnstake).gte(quantityLeft), 'overdrawn pendingUnstake')) {
+  if (api.assert(balance !== null, 'balance does not exist')) {
+    if (token.numberTransactions > 1) {
+      const tokensPerTransaction = api.BigNumber(quantity)
+        .dividedBy(token.numberTransactions)
+        .toFixed(token.precision, api.BigNumber.ROUND_DOWN);
+      if (api.BigNumber(tokensPerTransaction).lte(0)) {
+        return true;
+      }
+    }
+
     const originalStake = balance.stake;
-    const originalPendingStake = balance.pendingUnstake;
 
     const tokensToRelease = numberTransactionsLeft > 1 ? api.BigNumber(quantity)
       .dividedBy(token.numberTransactions)
@@ -1117,12 +1124,14 @@ const processCancelUnstake = async (unstake) => {
     balance.stake = calculateBalance(
       balance.stake, tokensToRelease, token.precision, true,
     );
-    balance.pendingUnstake = calculateBalance(
+    const newPendingUnstake = calculateBalance(
       balance.pendingUnstake, quantityLeft, token.precision, false,
     );
+    balance.pendingUnstake = api.BigNumber(newPendingUnstake).lt(0)
+      ? '0'
+      : newPendingUnstake;
 
-    if (api.assert(api.BigNumber(balance.pendingUnstake).lt(originalPendingStake)
-      && api.BigNumber(balance.stake).gt(originalStake), 'cannot subtract')) {
+    if (api.assert(api.BigNumber(balance.stake).gt(originalStake), 'cannot subtract')) {
       await api.db.update('balances', balance);
       token.totalStaked = calculateBalance(
         token.totalStaked, tokensToRelease, token.precision, true,
