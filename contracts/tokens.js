@@ -726,6 +726,16 @@ const processUnstake = async (unstake) => {
   let nextTokensToRelease = 0;
 
   if (api.assert(balance !== null, 'balance does not exist')) {
+    if (token.numberTransactions > 1) {
+      const tokensPerTransaction = api.BigNumber(quantity)
+        .dividedBy(token.numberTransactions)
+        .toFixed(token.precision, api.BigNumber.ROUND_DOWN);
+      if (api.BigNumber(tokensPerTransaction).lte(0)) {
+        await api.db.remove('pendingUnstakes', unstake);
+        return;
+      }
+    }
+
     // if last transaction to process
     if (numberTransactionsLeft === 1) {
       tokensToRelease = quantityLeft;
@@ -1028,6 +1038,8 @@ const startUnstake = async (account, token, quantity) => {
         quantity: api.BigNumber(nextTokensToRelease).negated(),
       });
       await api.executeSmartContract('tokenfunds', 'updateProposalApprovals', { account, token });
+    } else {
+      return false;
     }
   } else {
     return false;

@@ -2112,4 +2112,125 @@ describe('smart tokens', function () {
       assert.equal(balance.delegationsOut, '0.00000002');
       assert.equal(balance.delegationsIn, 0);
   });
+
+  it('should not create pendingUnstake or mint tokens when per-installment unstake rounds to zero', async () => {
+      await fixture.setUp();
+
+      let refBlockNumber = fixture.getNextRefBlockNumber();
+      let transactions = [];
+      transactions.push(new Transaction(refBlockNumber, fixture.getNextTxId(), CONSTANTS.HIVE_ENGINE_ACCOUNT, 'contract', 'update', JSON.stringify(contractPayload)));
+      transactions.push(new Transaction(refBlockNumber, fixture.getNextTxId(), CONSTANTS.HIVE_ENGINE_ACCOUNT, 'tokens', 'transfer', `{ "symbol": "${CONSTANTS.UTILITY_TOKEN_SYMBOL}", "to": "harpagon", "quantity": "3000", "isSignedWithActiveKey": true }`));
+      transactions.push(new Transaction(refBlockNumber, fixture.getNextTxId(), 'harpagon', 'tokens', 'create', '{ "isSignedWithActiveKey": true, "name": "test zero", "symbol": "TESTZ", "precision": 0, "maxSupply": "1000" }'));
+      transactions.push(new Transaction(refBlockNumber, fixture.getNextTxId(), 'harpagon', 'tokens', 'enableStaking', '{ "symbol": "TESTZ", "unstakingCooldown": 1, "numberTransactions": 4, "isSignedWithActiveKey": true }'));
+      transactions.push(new Transaction(refBlockNumber, fixture.getNextTxId(), 'harpagon', 'tokens', 'issue', '{ "symbol": "TESTZ", "quantity": "100", "to": "satoshi", "isSignedWithActiveKey": true }'));
+      transactions.push(new Transaction(refBlockNumber, fixture.getNextTxId(), 'satoshi', 'tokens', 'stake', '{ "to": "satoshi", "symbol": "TESTZ", "quantity": "100", "isSignedWithActiveKey": true }'));
+      transactions.push(new Transaction(refBlockNumber, fixture.getNextTxId(), 'satoshi', 'tokens', 'unstake', '{ "symbol": "TESTZ", "quantity": "3", "isSignedWithActiveKey": true }'));
+
+      await fixture.sendBlock({
+        refHiveBlockNumber: refBlockNumber,
+        refHiveBlockId: 'ABCD1',
+        prevRefHiveBlockId: 'ABCD2',
+        timestamp: '2018-06-01T00:00:00',
+        transactions,
+      });
+
+      const blockInfo = await fixture.database.getLatestBlockInfo();
+      assertError(blockInfo.transactions[6], 'cannot subtract');
+
+      const pendingUnstake = await fixture.database.findOne({
+        contract: 'tokens',
+        table: 'pendingUnstakes',
+        query: {
+          account: 'satoshi',
+          symbol: 'TESTZ',
+        },
+      });
+      assert.equal(pendingUnstake, null);
+
+      // Advance through all 4 cooldown ticks (6h each for 1 day / 4)
+      const ticks = [
+        '2018-06-01T06:00:00',
+        '2018-06-01T12:00:00',
+        '2018-06-01T18:00:00',
+        '2018-06-02T00:00:00',
+      ];
+      for (let i = 0; i < ticks.length; i += 1) {
+        refBlockNumber = fixture.getNextRefBlockNumber();
+        await fixture.sendBlock({
+          refHiveBlockNumber: refBlockNumber,
+          refHiveBlockId: `TICK${i}`,
+          prevRefHiveBlockId: `PREVTICK${i}`,
+          timestamp: ticks[i],
+          transactions: [
+            new Transaction(refBlockNumber, fixture.getNextTxId(), 'harpagon', 'tokens', 'transfer', `{ "symbol": "${CONSTANTS.UTILITY_TOKEN_SYMBOL}", "to": "satoshi", "quantity": "0.001", "isSignedWithActiveKey": true }`),
+          ],
+        });
+      }
+
+      let balance = await fixture.database.findOne({
+        contract: 'tokens',
+        table: 'balances',
+        query: {
+          account: 'satoshi',
+          symbol: 'TESTZ',
+        },
+      });
+      assert.equal(balance.balance, '0');
+      assert.equal(balance.stake, '100');
+      assert.equal(balance.pendingUnstake, '0');
+
+      // Control: a valid unstake of 5 over 4 installments still works (1, 1, 1, 2)
+      refBlockNumber = fixture.getNextRefBlockNumber();
+      await fixture.sendBlock({
+        refHiveBlockNumber: refBlockNumber,
+        refHiveBlockId: 'VALID0',
+        prevRefHiveBlockId: 'TICK3',
+        timestamp: '2018-06-03T00:00:00',
+        transactions: [
+          new Transaction(refBlockNumber, fixture.getNextTxId(), 'satoshi', 'tokens', 'unstake', '{ "symbol": "TESTZ", "quantity": "5", "isSignedWithActiveKey": true }'),
+        ],
+      });
+
+      const validPending = await fixture.database.findOne({
+        contract: 'tokens',
+        table: 'pendingUnstakes',
+        query: {
+          account: 'satoshi',
+          symbol: 'TESTZ',
+        },
+      });
+      assert.equal(validPending.quantity, '5');
+      assert.equal(validPending.numberTransactionsLeft, 4);
+
+      const validTicks = [
+        '2018-06-03T06:00:00',
+        '2018-06-03T12:00:00',
+        '2018-06-03T18:00:00',
+        '2018-06-04T00:00:00',
+      ];
+      for (let i = 0; i < validTicks.length; i += 1) {
+        refBlockNumber = fixture.getNextRefBlockNumber();
+        await fixture.sendBlock({
+          refHiveBlockNumber: refBlockNumber,
+          refHiveBlockId: `VTICK${i}`,
+          prevRefHiveBlockId: `VPREVTICK${i}`,
+          timestamp: validTicks[i],
+          transactions: [
+            new Transaction(refBlockNumber, fixture.getNextTxId(), 'harpagon', 'tokens', 'transfer', `{ "symbol": "${CONSTANTS.UTILITY_TOKEN_SYMBOL}", "to": "satoshi", "quantity": "0.001", "isSignedWithActiveKey": true }`),
+          ],
+        });
+      }
+
+      balance = await fixture.database.findOne({
+        contract: 'tokens',
+        table: 'balances',
+        query: {
+          account: 'satoshi',
+          symbol: 'TESTZ',
+        },
+      });
+      assert.equal(balance.balance, '5');
+      assert.equal(balance.stake, '95');
+      assert.equal(balance.pendingUnstake, '0');
+  });
 });
