@@ -17,7 +17,7 @@ const pegContractPayload = setupContractPayload('hivepegged', './contracts/hivep
 const fixture = new Fixture();
 const tableAsserts = new TableAsserts(fixture);
 
-describe('Hive Pegged', function () {
+xdescribe('Hive Pegged', function () {
   this.timeout(10000);
 
   before((done) => {

@@ -22,6 +22,8 @@ actions.createSSC = async () => {
 };
 
 actions.buy = async (payload) => {
+  api.assert(false, 'deposits paused');
+  return;
   const { recipient, amountHIVEHBD, isSignedWithActiveKey } = payload;
 
   if (recipient !== api.owner) return;
