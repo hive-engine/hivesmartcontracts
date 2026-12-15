@@ -2351,6 +2351,106 @@ console.log(changeBlock);
       assert.equal(JSON.stringify(schedule), '[{"_id":6,"witness":"witness10","blockNumber":3,"round":1},{"_id":7,"witness":"witness8","blockNumber":4,"round":1},{"_id":8,"witness":"witness7","blockNumber":5,"round":1},{"_id":9,"witness":"witness9","blockNumber":6,"round":1},{"_id":10,"witness":"witness6","blockNumber":7,"round":1}]');
   });
 
+  it('interchanges the current witness within the schedule when no backup witness is available', async () => {
+      await fixture.setUp();
+      let transactions = [];
+      transactions.push(new Transaction(99999999, fixture.getNextTxId(), CONSTANTS.HIVE_ENGINE_ACCOUNT, 'contract', 'update', JSON.stringify(tokensContractPayload)));
+      transactions.push(new Transaction(99999999, fixture.getNextTxId(), CONSTANTS.HIVE_ENGINE_ACCOUNT, 'contract', 'deploy', JSON.stringify(miningContractPayload)));
+      transactions.push(new Transaction(37899120, fixture.getNextTxId(), CONSTANTS.HIVE_ENGINE_ACCOUNT, 'contract', 'deploy', JSON.stringify(tokenfundsContractPayload)));
+      transactions.push(new Transaction(37899120, fixture.getNextTxId(), CONSTANTS.HIVE_ENGINE_ACCOUNT, 'contract', 'deploy', JSON.stringify(nftauctionContractPayload)));
+      transactions.push(new Transaction(99999999, fixture.getNextTxId(), CONSTANTS.HIVE_ENGINE_ACCOUNT, 'contract', 'deploy', JSON.stringify(witnessesContractPayload)));
+      transactions.push(new Transaction(99999999, fixture.getNextTxId(), CONSTANTS.HIVE_ENGINE_ACCOUNT, 'contract', 'update', JSON.stringify(witnessesContractPayload)));
+      addGovernanceTokenTransactions(fixture, transactions, 37899120);
+      transactions.push(new Transaction(99999999, fixture.getNextTxId(), CONSTANTS.HIVE_ENGINE_ACCOUNT, 'tokens', 'stake', `{ "to": "${CONSTANTS.HIVE_ENGINE_ACCOUNT}", "symbol": "${CONSTANTS.GOVERNANCE_TOKEN_SYMBOL}", "quantity": "100", "isSignedWithActiveKey": true }`));
+
+      // register exactly numberOfWitnessSlots (5) witnesses so that no backup witness exists
+      for (let index = 0; index < 5; index++) {
+        const witnessAccount = `witness${index}`;
+        const wif = dhive.PrivateKey.fromLogin(witnessAccount, 'testnet', 'active');
+        transactions.push(new Transaction(99999999, fixture.getNextTxId(), witnessAccount, 'witnesses', 'register', `{ "IP": "123.123.123.${index}", "RPCPort": 5000, "P2PPort": 6000, "signingKey": "${wif.createPublic('TST').toString()}", "enabled": true, "isSignedWithActiveKey": true }`));
+      }
+
+      let block = {
+        refHiveBlockNumber: 99999999,
+        refHiveBlockId: 'ABCD1',
+        prevRefHiveBlockId: 'ABCD2',
+        timestamp: '2018-06-01T00:00:00',
+        transactions,
+      };
+
+      await fixture.sendBlock(block);
+
+      transactions = [];
+      for (let index = 0; index < 5; index++) {
+        transactions.push(new Transaction(100000000, fixture.getNextTxId(), CONSTANTS.HIVE_ENGINE_ACCOUNT, 'witnesses', 'approve', `{ "witness": "witness${index}", "isSignedWithActiveKey": true }`));
+      }
+
+      block = {
+        refHiveBlockNumber: 100000000,
+        refHiveBlockId: 'ABCD1',
+        prevRefHiveBlockId: 'ABCD2',
+        timestamp: '2018-06-01T00:00:00',
+        transactions,
+      };
+
+      await fixture.sendBlock(block);
+
+      let params = await fixture.database.findOne({ contract: 'witnesses', table: 'params', query: {} });
+      assert.equal(params.round, 1);
+      const stalledWitness = params.currentWitness;
+
+      const scheduleBefore = await fixture.database.find({ contract: 'witnesses', table: 'schedules', query: {} });
+      assert.equal(scheduleBefore.length, 5);
+      assert.equal(scheduleBefore[scheduleBefore.length - 1].witness, stalledWitness);
+
+      // generate blocks without a round proposition so that the waiting period expires
+      for (let index = 30; index < 51; index++) {
+        transactions = [];
+        transactions.push(new Transaction(100000001 + index, fixture.getNextTxId(), 'satoshi', 'whatever', 'whatever', ''));
+
+        block = {
+          refHiveBlockNumber: 100000001 + index,
+          refHiveBlockId: 'ABCD1',
+          prevRefHiveBlockId: 'ABCD2',
+          timestamp: '2018-07-14T00:02:00',
+          transactions,
+        };
+
+        await fixture.sendBlock(block);
+      }
+
+      // the fallback must not throw and must record the missed round
+      let missedRoundEvent;
+      const latestBlock = await fixture.database.getLatestBlockInfo();
+      for (let blockNumber = 1; blockNumber <= latestBlock.blockNumber; blockNumber++) {
+        const blockInfo = await fixture.database.getBlockInfo(blockNumber);
+        for (const vtx of blockInfo.virtualTransactions) {
+          assert.equal(vtx.logs.includes('ReferenceError'), false, `block ${blockNumber}: ${vtx.logs}`);
+          const logs = JSON.parse(vtx.logs);
+          if (logs.events && !missedRoundEvent) {
+            missedRoundEvent = logs.events.find(e => e.event === 'witnessMissedRound');
+          }
+        }
+      }
+      assert.equal(JSON.stringify(missedRoundEvent), `{"contract":"witnesses","event":"witnessMissedRound","data":{"witness":"${stalledWitness}"}}`);
+
+      params = await fixture.database.findOne({ contract: 'witnesses', table: 'params', query: {} });
+      const replacement = scheduleBefore[0].witness;
+      assert.equal(params.currentWitness, replacement);
+      assert.equal(params.lastWitnesses[params.lastWitnesses.length - 1], replacement);
+
+      // the stalled witness and its replacement swapped slots; the schedule keeps the same 5 witnesses
+      const scheduleAfter = await fixture.database.find({ contract: 'witnesses', table: 'schedules', query: {} });
+      assert.equal(scheduleAfter.length, 5);
+      assert.equal(scheduleAfter[0].witness, stalledWitness);
+      assert.equal(scheduleAfter[scheduleAfter.length - 1].witness, replacement);
+      assert.deepEqual(scheduleAfter.map(s => s.witness).sort(), scheduleBefore.map(s => s.witness).sort());
+
+      const stalled = await fixture.database.findOne({ contract: 'witnesses', table: 'witnesses', query: { account: stalledWitness } });
+      assert.equal(stalled.missedRounds, 1);
+      assert.equal(stalled.missedRoundsInARow, 1);
+  });
+
   it('disables witnesses missing more than maxRoundsMissedInARow', async () => {
       await fixture.setUp();
       let transactions = [];
